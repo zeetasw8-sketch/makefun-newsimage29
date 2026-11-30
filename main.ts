@@ -11,7 +11,10 @@
 // DejaVu type) into entry.png next to this file. This program has one
 // job: copy that verified picture to $MAKEFUN_OUTPUT_DIR/entry.png
 // (or /output/entry.png when unset) and prove the copy is
-// byte-identical. No network, no arguments, same bytes on every run.
+// byte-identical — and that the bundled picture itself is still the
+// exact one that was verified (its sha256 is pinned below, so any
+// accidental edit to entry.png fails loudly instead of shipping).
+// No network, no arguments, same bytes on every run.
 //
 // Date discipline (from research-2026-11-29.md): every story happened
 // or was first reported on Sunday 29 Nov 2026. Excluded on purpose:
@@ -37,6 +40,11 @@ const SIZE_CAP = 1024 * 1024;
 const WANT_W = 1024;
 const WANT_H = 1024;
 const FILE_NAME = "entry.png";
+// sha256 of the verified entry.png (1024x1024, 159,455 bytes).
+// Pinned so the program refuses a bundled picture that was edited
+// after verification instead of silently shipping different bytes.
+const EXPECTED_SHA256 =
+  "68f1d0a461eae6dec18b80cab792725bfd68af73ecfe0775dbf7fcdcce9a3ce7";
 
 function sha256hex(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -51,6 +59,12 @@ function loadPicture(path) {
     throw new Error(`${FILE_NAME} is ${info.size} bytes, over 1 MiB`);
   }
   const bytes = readFileSync(path);
+  if (sha256hex(bytes) !== EXPECTED_SHA256) {
+    throw new Error(
+      `${FILE_NAME} sha256=${sha256hex(bytes)}, want ${EXPECTED_SHA256} ` +
+        `(bundled picture changed after verification)`,
+    );
+  }
   if (!bytes.subarray(0, PNG_SIG.length).equals(PNG_SIG)) {
     throw new Error(`${FILE_NAME} is not a PNG`);
   }
